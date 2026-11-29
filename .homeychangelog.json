@@ -1,4 +1,7 @@
 {
+    "1.8.2": {
+        "en": "The car now shows a warning when Volvo only gave a short sign-in session (it would disconnect within the hour). Repair the device, choose \"Use a different account\" and sign in with \"Remember me\" ticked to stay connected."
+    },
     "1.8.1": {
         "en": "Added extra diagnostics for the Volvo ID sign-in session, to help find out why some cars lose their connection and need to be repaired."
     },

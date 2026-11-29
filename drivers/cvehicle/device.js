@@ -15,6 +15,12 @@ const _RAW_DISTANCE_HOMEY = 'rawDistanceHomey';
 const _DEVICE_CLASS = 'car';
 const _AVERAGE_CONSUMPTION = 'averageConsumption';
 
+// A Volvo ID session that ends within this window was signed in without
+// "Remember me" (capped at ~1 h). With Remember me it renews for ~90 days.
+const _SHORT_SESSION_MS = 24 * 60 * 60 * 1000;
+const _SHORT_SESSION_WARNING = 'Volvo only gave a short sign-in session, so the car will disconnect within the hour. ' +
+    'Repair the device, click "Use a different account" on the Volvo screen, and sign in with "Remember me" ticked.';
+
 // Optional charging capabilities, each backed by an Energy API v2 state field.
 // Only added when the Energy API reports the field as supported for the vehicle.
 const _OPTIONAL_ENERGY_CAPABILITIES = [
@@ -36,6 +42,11 @@ class ConnectedVehicleDevice extends OAuth2Device {
             this.#onVccApiKeyChanged().catch(this.error);
         }
     };
+    // null = not evaluated yet, so the first check always sets or clears it
+    #shortSessionWarning = null;
+    #onSessionEvent = ({ expiresAt } = {}) => {
+        this.#updateSessionWarning(expiresAt).catch(this.error);
+    };
 
     async onOAuth2Init() {
         this.log('Connected Vehicle device OAuth2 initiated');
@@ -45,6 +56,9 @@ class ConnectedVehicleDevice extends OAuth2Device {
         this.oAuth2Client.on('apiKeyRejected', this.#onApiKeyRejectedEvent);
         this.homey.settings.removeListener('set', this.#onAppSettingSet);
         this.homey.settings.on('set', this.#onAppSettingSet);
+        this.oAuth2Client.removeListener('session', this.#onSessionEvent);
+        this.oAuth2Client.on('session', this.#onSessionEvent);
+        await this.#updateSessionWarning(this.oAuth2Client.getSessionExpiresAt?.()).catch(this.error);
 
         if (!this.getAvailable()) {
             this.log('Device is not available, presumable a repair triggered this. Making device available again');
@@ -951,6 +965,29 @@ class ConnectedVehicleDevice extends OAuth2Device {
         
         // Set device unavailable immediately with clear message
         await this.setUnavailable('OAuth2 session has expired. Please repair the device to re-authorize with Volvo.');
+    }
+
+    /**
+     * Show a device warning while the Volvo ID session is a short one, so the
+     * user learns to repair with "Remember me" before the car disconnects,
+     * and clear it once a long session is in place.
+     */
+    async #updateSessionWarning(expiresAt) {
+        if (!expiresAt) {
+            return;
+        }
+        const isShort = expiresAt - Date.now() < _SHORT_SESSION_MS;
+        if (isShort === this.#shortSessionWarning) {
+            return;
+        }
+        this.#shortSessionWarning = isShort;
+        if (isShort) {
+            this.log(`[session] short Volvo ID session (ends ${new Date(expiresAt).toISOString()}) - showing repair warning`);
+            await this.setWarning(_SHORT_SESSION_WARNING);
+        } else {
+            this.log('[session] long Volvo ID session - clearing repair warning');
+            await this.unsetWarning();
+        }
     }
 
     async #onApiKeyRejected() {
