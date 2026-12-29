@@ -60,6 +60,11 @@ class ConnectedVehicleDevice extends OAuth2Device {
         this.oAuth2Client.on('session', this.#onSessionEvent);
         await this.#updateSessionWarning(this.oAuth2Client.getSessionExpiresAt?.()).catch(this.error);
 
+        // A repair makes the device available again below. Forget an earlier key
+        // rejection so that, if the key is still rejected, the device is marked
+        // unavailable again instead of looking connected with stale values.
+        this.#apiKeyRejected = false;
+
         if (!this.getAvailable()) {
             this.log('Device is not available, presumable a repair triggered this. Making device available again');
             await this.setAvailable();

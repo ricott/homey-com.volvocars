@@ -1,4 +1,7 @@
 {
+    "1.8.3": {
+        "en": "The car now stays unavailable with a clear message if Volvo still rejects the VCC API key after a repair, instead of looking connected with old values."
+    },
     "1.8.2": {
         "en": "The car now shows a warning when Volvo only gave a short sign-in session (it would disconnect within the hour). Repair the device, choose \"Use a different account\" and sign in with \"Remember me\" ticked to stay connected."
     },
